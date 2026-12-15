@@ -11,3 +11,5 @@ build/
 *.log
 
 
+.env
+backend/*.db
