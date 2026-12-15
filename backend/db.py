@@ -18,6 +18,7 @@ def init():
                 filename TEXT NOT NULL,
                 score INTEGER NOT NULL,
                 category TEXT NOT NULL,
+                tlsh TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 result_json TEXT NOT NULL
             )
@@ -27,16 +28,26 @@ def init():
 def save(analysis: dict):
     with _conn() as c:
         c.execute(
-            "INSERT INTO scans (sha256, filename, score, category, result_json) "
-            "VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO scans (sha256, filename, score, category, tlsh, result_json) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
             (
                 analysis["hashes"]["sha256"],
                 analysis["filename"],
                 analysis["risk"]["score"],
                 analysis["risk"]["category"],
+                analysis.get("tlsh"),
                 json.dumps(analysis),
             ),
         )
+
+def list_recent_with_tlsh(limit: int = 200) -> list:
+    with _conn() as c:
+        rows = c.execute(
+            "SELECT sha256, filename, score, category, tlsh, created_at "
+            "FROM scans ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [dict(r) for r in rows]
 
 def list_recent(limit: int = 50) -> list:
     with _conn() as c:

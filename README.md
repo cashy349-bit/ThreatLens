@@ -37,6 +37,10 @@ If you are on an air-gapped machine or under a no-cloud-uploads rule, it still w
 | **Archive inspection** | zip / tar listing, compression ratio, ratio-bomb detection |
 | **Strings to IOCs** | Printable strings -> URLs, IPs, emails |
 | **YARA** | Bundled rules: PowerShell-encoded, Mimikatz, credential harvest, download-execute, dropper, anti-VM |
+| **URL reputation** | Redirect chain, TLS cert, WHOIS age, phishing patterns — no API key |
+| **Batch mode** | Drop a .zip → sorted risk table across every file inside |
+| **Score breakdown** | Click the score — every point traced to a rule + byte offset |
+| **TLSH similarity** | Fuzzy hash detection — near-duplicate samples clustered |
 | **Feeds** | VirusTotal (optional key), MalwareBazaar (free) |
 | **Scoring** | 0-100 with a per-point reason trace |
 | **History** | SQLite, queryable at /api/scans |

@@ -5,6 +5,7 @@ from .strings import extract_strings, extract_indicators
 from .pe import analyze_pe
 from .archive import analyze_archive
 from . import yara_scan
+from . import tlsh_hash
 from .score import score_analysis
 
 MAX_READ = 20 * 1024 * 1024
@@ -24,8 +25,10 @@ def analyze_file(path: Path) -> dict:
     archive = analyze_archive(data, path.name)
     yara_hits = yara_scan.scan(data)
 
+    tlsh = tlsh_hash.compute(data)
     result = {
         "filename": path.name,
+        "tlsh": tlsh,
         "hashes": hashes,
         "entropy": round(entropy, 2),
         "strings_sample": strings[:20],

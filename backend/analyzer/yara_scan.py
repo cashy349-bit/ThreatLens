@@ -33,14 +33,20 @@ def scan(data: bytes) -> list:
     if rules is not None:
         try:
             matches = rules.match(data=data)
-            return [
-                {
+            out = []
+            for m in matches:
+                instances = getattr(m, "instances", [])
+                inst = instances[0] if instances else None
+                offset = int(inst.offset) if inst else None
+                matched = inst.matched_data.hex()[:64] if inst else None
+                out.append({
                     "rule": m.rule,
                     "severity": (m.meta or {}).get("severity", "low"),
                     "description": (m.meta or {}).get("description", ""),
-                }
-                for m in matches
-            ]
+                    "offset": hex(offset) if offset is not None else None,
+                    "matched_hex": matched,
+                })
+            return out
         except Exception:
             pass
 
@@ -53,6 +59,8 @@ def scan(data: bytes) -> list:
                     "rule": rule,
                     "severity": "medium",
                     "description": f"(fallback) matched {p.decode()}",
+                    "offset": None,
+                    "matched_hex": None,
                 })
                 break
     return hits
