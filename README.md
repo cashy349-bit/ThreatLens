@@ -11,7 +11,7 @@ Triaging one suspicious file means 6 tools, 4 browser tabs, and copy-pasting has
 ## Install
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/threatlens.git
+git clone https://github.com/ThreatLens/threatlens.git
 cd threatlens
 pip install -r requirements.txt
 pip install yara-python --no-binary yara-python   # needed on Termux/ARM64

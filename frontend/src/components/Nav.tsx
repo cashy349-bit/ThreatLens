@@ -1,5 +1,7 @@
 import { Github } from 'lucide-react';
 
+const REPO_URL = 'https://github.com/cashy349-bit/ThreatLens';
+
 export function Nav() {
   return (
     <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-bg/70 backdrop-blur-xl">
@@ -16,10 +18,11 @@ export function Nav() {
         </div>
         <nav className="flex items-center gap-4 text-sm text-muted">
           <a
-            href="https://github.com/YOUR_USERNAME/threatlens"
+            href={REPO_URL}
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             className="flex items-center gap-1.5 transition-colors hover:text-fg"
+            aria-label="GitHub repository"
           >
             <Github size={15} />
             <span className="hidden sm:inline">Source</span>
