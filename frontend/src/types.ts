@@ -84,3 +84,11 @@ export interface BatchResult {
   summary: { count: number; critical: number; high: number; medium: number; low: number };
   files: BatchFile[];
 }
+
+
+export interface HashLookupResult {
+  found: boolean;
+  source: string;
+  result?: Analysis;
+  virustotal?: any;
+}

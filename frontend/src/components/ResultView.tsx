@@ -3,11 +3,13 @@ import type { ReactNode } from 'react';
 import {
   AlertCircle, CheckCircle2, FileText, Package, Network, Copy,
   RotateCcw, ShieldAlert, ChevronDown, ChevronRight, Layers,
+  Code2, X, Download,
 } from 'lucide-react';
 import clsx from 'clsx';
 import type { Analysis, Category } from '../types';
 import { fmtBytes } from '../api';
 import { ScoreRing } from './ScoreRing';
+import { copyText } from '../lib/clipboard';
 
 const TEXT_COLOR: Record<Category, string> = {
   low: 'text-ok', medium: 'text-warn', high: 'text-hot', critical: 'text-crit',
@@ -15,12 +17,20 @@ const TEXT_COLOR: Record<Category, string> = {
 const DOT_COLOR: Record<Category, string> = {
   low: 'bg-ok', medium: 'bg-warn', high: 'bg-hot', critical: 'bg-crit',
 };
+const RING_COLOR: Record<Category, string> = {
+  low: 'border-ok/40 bg-ok/10 text-ok',
+  medium: 'border-warn/40 bg-warn/10 text-warn',
+  high: 'border-hot/40 bg-hot/10 text-hot',
+  critical: 'border-crit/40 bg-crit/10 text-crit',
+};
 
 export function ResultView({ result, onReset }: { result: Analysis; onReset: () => void }) {
   const r = result.risk;
   const cat = r.category;
   const [showBreakdown, setShowBreakdown] = useState(false);
+  const [showJson, setShowJson] = useState(false);
   const [similar, setSimilar] = useState<any[]>([]);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     fetch(`/api/similar/${result.hashes.sha256}`)
@@ -29,17 +39,29 @@ export function ResultView({ result, onReset }: { result: Analysis; onReset: () 
       .catch(() => {});
   }, [result.hashes.sha256]);
 
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setShowJson(false); }
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, []);
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="card p-6 sm:p-7">
         <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-          <button onClick={() => setShowBreakdown(s => !s)} className="transition-transform hover:scale-[1.02]" title="Click to see score breakdown">
+          <button
+            onClick={() => setShowBreakdown(s => !s)}
+            className="transition-transform hover:scale-[1.03] active:scale-[0.98]"
+            title="Click to expand score breakdown"
+          >
             <ScoreRing score={r.score} category={cat} />
           </button>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
               Verdict
-              <button onClick={() => setShowBreakdown(s => !s)} className="ml-1 rounded p-0.5 text-[10px] hover:bg-elev2">
+              <button onClick={() => setShowBreakdown(s => !s)} className="rounded p-0.5 hover:bg-elev2">
                 {showBreakdown ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
               </button>
             </div>
@@ -56,14 +78,28 @@ export function ResultView({ result, onReset }: { result: Analysis; onReset: () 
             {result.tlsh && (
               <div className="mt-1.5 flex items-center gap-2">
                 <span className="mono text-[11px] uppercase tracking-wider text-faint">TLSH</span>
-                <span className="mono truncate text-[12px] text-muted">{result.tlsh.slice(0, 32)}…</span>
+                <span className="mono truncate text-[12px] text-muted">{result.tlsh.slice(0, 40)}…</span>
               </div>
             )}
           </div>
-          <button onClick={onReset}
-            className="flex items-center gap-2 rounded-md border border-white/[0.08] bg-elev2 px-3 py-1.5 text-[13px] text-muted hover:text-fg">
-            <RotateCcw size={14} /> New scan
-          </button>
+          <div className="flex flex-col gap-2">
+            <a
+              href={`/report/${result.hashes.sha256}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-elev2 px-3 py-1.5 text-[12px] text-muted hover:border-white/[0.16] hover:text-fg"
+            >
+              <Download size={13} /> Report
+            </a>
+            <button onClick={() => setShowJson(true)}
+              className="flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-elev2 px-3 py-1.5 text-[12px] text-muted hover:border-white/[0.16] hover:text-fg">
+              <Code2 size={13} /> JSON
+            </button>
+            <button onClick={onReset}
+              className="flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-elev2 px-3 py-1.5 text-[12px] text-muted hover:border-white/[0.16] hover:text-fg">
+              <RotateCcw size={13} /> New scan
+            </button>
+          </div>
         </div>
       </div>
 
@@ -72,22 +108,22 @@ export function ResultView({ result, onReset }: { result: Analysis; onReset: () 
           <div className="mb-4 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">
             <Layers size={14} /> Score breakdown · every point traceable
           </div>
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {r.reasons.length === 0 && (
               <div className="text-[13px] text-muted">No contributing rules — score is 0</div>
             )}
             {r.reasons.map((reason, i) => (
-              <div key={i} className="flex items-start gap-3 rounded-lg border border-white/[0.06] bg-elev2/40 p-3">
-                <div className={clsx('mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', DOT_COLOR[cat])} />
-                <div className="flex-1">
-                  <div className="text-[13px]">{reason}</div>
-                  {result.yara_hits[i]?.offset && (
-                    <div className="mono mt-1 text-[11px] text-faint">
-                      rule fired at offset {result.yara_hits[i].offset}
-                      {result.yara_hits[i].matched_hex && ` · bytes ${result.yara_hits[i].matched_hex.slice(0, 32)}…`}
-                    </div>
-                  )}
+              <div key={i} className="rounded-lg border border-white/[0.06] bg-elev2/40 p-3">
+                <div className="flex items-start gap-3">
+                  <div className={clsx('mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', DOT_COLOR[cat])} />
+                  <div className="flex-1 text-[13px]">{reason}</div>
                 </div>
+                {result.yara_hits[i]?.offset && (
+                  <div className="mono mt-2 ml-4 break-all rounded bg-bg px-2 py-1 text-[11px] text-faint">
+                    rule fired at {result.yara_hits[i].offset}
+                    {result.yara_hits[i].matched_hex && ` · bytes ${result.yara_hits[i].matched_hex.slice(0, 40)}…`}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -97,18 +133,26 @@ export function ResultView({ result, onReset }: { result: Analysis; onReset: () 
       {similar.length > 0 && (
         <div className="card p-5 sm:p-6">
           <div className="mb-4 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">
-            <Layers size={14} /> Similar samples ({similar.length})
+            <Layers size={14} /> Similar samples · TLSH fuzzy match
           </div>
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {similar.map((s, i) => (
-              <div key={i} className="flex items-center justify-between gap-4 rounded border border-white/[0.06] bg-elev2/40 px-3 py-2">
-                <div className="min-w-0">
-                  <div className="truncate text-[13px] font-medium">{s.filename.replace(/^tl_\d+_/, '')}</div>
-                  <div className="mono text-[11px] text-faint">{s.sha256.slice(0, 16)}…</div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="mono text-[12px] text-accent">{s.similarity}%</span>
+              <div key={i} className="rounded border border-white/[0.06] bg-elev2/40 p-3">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13px] font-medium">{s.filename.replace(/^tl_\d+_/, '')}</div>
+                    <div className="mono text-[11px] text-faint">{s.sha256.slice(0, 24)}…</div>
+                  </div>
                   <span className="mono text-[13px] font-semibold">{s.score}</span>
+                </div>
+                <div className="mt-2 flex items-center gap-2">
+                  <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-white/[0.05]">
+                    <div
+                      className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-accent to-accent2"
+                      style={{ width: `${s.similarity}%` }}
+                    />
+                  </div>
+                  <span className="mono w-12 text-right text-[12px] text-accent">{s.similarity}%</span>
                 </div>
               </div>
             ))}
@@ -155,6 +199,26 @@ export function ResultView({ result, onReset }: { result: Analysis; onReset: () 
             <Stat label="imports" value={String(result.pe.imports.length)} />
             <Stat label="dlls" value={String(result.pe.dlls.length)} />
           </div>
+          {result.pe.sections.length > 0 && (
+            <div className="mt-5 space-y-2.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-faint">Section entropy</div>
+              {result.pe.sections.map((s, i) => {
+                const pct = Math.min(100, (s.entropy / 8) * 100);
+                const color = s.entropy > 7 ? '#f87171' : s.entropy > 6 ? '#fbbf24' : '#34d399';
+                return (
+                  <div key={i}>
+                    <div className="mb-1 flex items-center justify-between text-[11px]">
+                      <span className="mono">{s.name || '?'}</span>
+                      <span className="mono" style={{ color }}>{s.entropy.toFixed(2)}</span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.05]">
+                      <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: color }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </Section>
       )}
 
@@ -180,6 +244,38 @@ export function ResultView({ result, onReset }: { result: Analysis; onReset: () 
           </div>
         </Section>
       )}
+
+      {showJson && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={() => setShowJson(false)}
+        >
+          <div
+            className="card max-h-[85vh] w-full max-w-3xl overflow-hidden animate-slide"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
+              <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">
+                <Code2 size={14} /> Full JSON response
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => { copyText(JSON.stringify(result, null, 2)); setCopied(true); setTimeout(() => setCopied(false), 1400); }}
+                  className="flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-elev2 px-2.5 py-1 text-[11px] text-muted hover:text-fg"
+                >
+                  <Copy size={11} /> {copied ? 'Copied' : 'Copy'}
+                </button>
+                <button onClick={() => setShowJson(false)} className="rounded p-1 text-muted hover:bg-elev2">
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+            <pre className="mono max-h-[70vh] overflow-auto bg-bg p-4 text-[12px] leading-relaxed text-muted">
+{JSON.stringify(result, null, 2)}
+            </pre>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -200,7 +296,7 @@ function HashRow({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   const copy = (e: React.MouseEvent) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(value);
+    copyText(value);
     setCopied(true);
     setTimeout(() => setCopied(false), 1400);
   };

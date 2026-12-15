@@ -1,25 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Upload, FolderOpen, Loader2, Command } from 'lucide-react';
-import clsx from 'clsx';
+import { useHotkey } from '../lib/hotkeys';
 
-export function Dropzone({
-  onFile,
-  loading,
-}: {
-  onFile: (f: File) => void;
-  loading: boolean;
-}) {
+export function Dropzone({ onFile, loading }: { onFile: (f: File) => void; loading: boolean }) {
   const [dragging, setDragging] = useState(false);
   const [filename, setFilename] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
   const dragCounter = useRef(0);
 
-  const handle = useCallback(
-    (f: File) => {
-      setFilename(f.name);
-      onFile(f);
-    },
-    [onFile]
-  );
+  const handle = useCallback((f: File) => {
+    setFilename(f.name);
+    onFile(f);
+  }, [onFile]);
+
+  useHotkey('ctrl+o', () => inputRef.current?.click());
 
   useEffect(() => {
     const enter = (e: DragEvent) => {
@@ -31,15 +25,11 @@ export function Dropzone({
     const leave = (e: DragEvent) => {
       e.preventDefault();
       dragCounter.current--;
-      if (dragCounter.current <= 0) {
-        setDragging(false);
-        dragCounter.current = 0;
-      }
+      if (dragCounter.current <= 0) { setDragging(false); dragCounter.current = 0; }
     };
     const drop = (e: DragEvent) => {
       e.preventDefault();
-      dragCounter.current = 0;
-      setDragging(false);
+      dragCounter.current = 0; setDragging(false);
       const f = e.dataTransfer?.files?.[0];
       if (f) handle(f);
     };
@@ -57,70 +47,54 @@ export function Dropzone({
 
   return (
     <label
-      className={clsx(
-        'relative block cursor-pointer overflow-hidden rounded-2xl border-2 border-dashed transition-all duration-200',
-        dragging
-          ? 'border-accent bg-accent/[0.08]'
-          : 'border-white/[0.12] bg-elev/40 hover:border-accent/60 hover:bg-elev/70',
-        loading && 'pointer-events-none opacity-80'
-      )}
+      className="relative block cursor-pointer overflow-hidden rounded-2xl border-2 border-dashed transition-all"
+      style={{
+        background: dragging ? 'rgba(79,143,255,0.08)' : '#0f1115',
+        borderColor: dragging ? '#4f8fff' : 'rgba(255,255,255,0.14)',
+      }}
     >
-      {/* native file input fills the whole card — taps go directly to the OS picker */}
       <input
+        ref={inputRef}
         type="file"
         className="absolute inset-0 z-20 h-full w-full cursor-pointer opacity-0"
         disabled={loading}
-        onChange={e => {
-          const f = e.target.files?.[0];
-          if (f) handle(f);
-          e.currentTarget.value = '';
-        }}
+        onChange={e => { const f = e.target.files?.[0]; if (f) handle(f); e.currentTarget.value = ''; }}
       />
-
-      <div className="pointer-events-none relative flex flex-col items-center gap-4 px-6 py-10 text-center sm:py-14">
+      <div className="pointer-events-none relative flex flex-col items-center gap-4 px-6 py-12 text-center">
         <div
-          className={clsx(
-            'flex h-16 w-16 items-center justify-center rounded-2xl border-2 transition-colors',
-            dragging
-              ? 'border-accent bg-accent/20 text-accent'
-              : 'border-accent/40 bg-accent/10 text-accent'
-          )}
+          className="flex h-16 w-16 items-center justify-center rounded-2xl"
+          style={{
+            background: 'rgba(79,143,255,0.12)',
+            border: '2px solid rgba(79,143,255,0.35)',
+            color: '#4f8fff',
+          }}
         >
-          {loading ? (
-            <Loader2 size={30} className="animate-spin" />
-          ) : (
-            <Upload size={30} strokeWidth={2} />
-          )}
+          {loading ? <Loader2 size={28} className="animate-spin" /> : <Upload size={28} strokeWidth={2} />}
         </div>
-
         <div>
-          <div className="text-lg font-semibold text-fg">
-            {loading
-              ? 'Analyzing…'
-              : dragging
-                ? 'Drop to analyze'
-                : 'Drop a file to analyze'}
+          <div className="text-lg font-semibold" style={{ color: '#e8eaed' }}>
+            {loading ? 'Analyzing…' : 'Drop a file or click to choose'}
           </div>
-          <div className="mt-1 text-sm text-muted">
-            20 MB max · local analysis · nothing leaves this device
+          <div className="mt-1.5 text-sm" style={{ color: '#8b9099' }}>
+            20 MB cap · local-only · nothing leaves this device
           </div>
         </div>
-
-        {/* obvious primary button */}
-        <div className="inline-flex items-center gap-2 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-accent/25 transition-colors">
-          <FolderOpen size={18} />
-          Choose file
+        <div
+          className="inline-flex items-center gap-2 rounded-lg px-6 py-3 text-sm font-semibold text-white"
+          style={{ background: '#4f8fff', boxShadow: '0 8px 30px rgba(79,143,255,0.3)' }}
+        >
+          <FolderOpen size={16} /> Choose file
         </div>
-
         {filename && (
-          <div className="mono max-w-full truncate rounded-md border border-white/[0.06] bg-elev2 px-3 py-1 text-xs text-muted">
+          <div
+            className="mono max-w-full truncate rounded-md px-2.5 py-1 text-[11px]"
+            style={{ background: '#16181d', border: '1px solid rgba(255,255,255,0.06)', color: '#8b9099' }}
+          >
             {filename}
           </div>
         )}
-
-        <div className="flex items-center gap-2 text-[11px] text-faint">
-          <Command size={11} />
-          <span>V to paste · drag anywhere on page</span>
+        <div className="flex items-center gap-2 text-[10px]" style={{ color: '#5c6370' }}>
+          <Command size={10} /> O to open · V to paste · drag anywhere
         </div>
       </div>
     </label>

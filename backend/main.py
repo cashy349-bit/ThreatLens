@@ -6,16 +6,17 @@ from pathlib import Path
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
 from analyzer import analyze_file
 from analyzer import url_analyzer
 from analyzer import tlsh_hash
+from analyzer import yara_scan
 from feeds import enrich
 import db
 
-app = FastAPI(title="ThreatLens", version="0.2.0")
+app = FastAPI(title="ThreatLens", version="0.3.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -29,6 +30,9 @@ DIST = Path(__file__).parent.parent / "frontend" / "dist"
 
 class UrlPayload(BaseModel):
     url: str
+
+class RulePayload(BaseModel):
+    rule: str
 
 
 @app.on_event("startup")
@@ -116,7 +120,7 @@ async def batch(file: UploadFile = File(...)):
         except Exception as e:
             raise HTTPException(400, f"bad archive: {str(e)[:120]}")
     else:
-        raise HTTPException(400, "only .zip supported in batch v0.2")
+        raise HTTPException(400, "only .zip supported in batch")
 
     results.sort(key=lambda x: x["score"], reverse=True)
     summary = {
@@ -165,6 +169,120 @@ def similar(sha256: str):
             })
     out.sort(key=lambda x: x["similarity"], reverse=True)
     return {"similar": out[:10]}
+
+
+# --- YARA Studio ---
+@app.get("/api/rules")
+def get_rules():
+    return {"custom": yara_scan.list_custom_rules()}
+
+
+@app.post("/api/rules")
+def add_rule(payload: RulePayload):
+    ok, msg = yara_scan.validate_rule(payload.rule)
+    if not ok:
+        raise HTTPException(400, f"invalid rule: {msg}")
+    yara_scan.save_custom_rule(payload.rule)
+    return {"ok": True, "saved": True}
+
+
+# --- hash lookup ---
+@app.get("/api/hash/{sha256}")
+def lookup_hash(sha256: str):
+    sha256 = sha256.strip().lower()
+    if len(sha256) != 64 or not all(c in "0123456789abcdef" for c in sha256):
+        raise HTTPException(400, "invalid sha256")
+    r = db.get_by_sha(sha256)
+    if r:
+        return {"found": True, "source": "local", "result": r}
+    vt = None
+    try:
+        from feeds import virustotal
+        vt = virustotal.lookup(sha256)
+    except Exception:
+        pass
+    return {"found": False, "source": "virustotal" if vt else "none", "virustotal": vt}
+
+
+# --- printable HTML report ---
+@app.get("/report/{sha256}", response_class=HTMLResponse)
+def report(sha256: str):
+    r = db.get_by_sha(sha256)
+    if not r:
+        raise HTTPException(404, "not found")
+    risk = r.get("risk", {})
+    yara = r.get("yara_hits", [])
+    reasons = risk.get("reasons", [])
+    hashes = r.get("hashes", {})
+    cat = risk.get("category", "low")
+    colors = {"low": "#34d399", "medium": "#fbbf24", "high": "#fb923c", "critical": "#f87171"}
+    col = colors.get(cat, "#34d399")
+
+    yara_html = "".join(
+        f"<tr><td style='font-family:monospace'>{h['rule']}</td>"
+        f"<td><span class='sev {h.get('severity','low')}'>{h.get('severity','low')}</span></td>"
+        f"<td style='color:#555;font-size:12px'>{h.get('description','')}</td></tr>"
+        for h in yara
+    ) or "<tr><td colspan=3 style='color:#888'>no YARA hits</td></tr>"
+
+    reasons_html = "".join(f"<li>{x}</li>" for x in reasons) or "<li>no contributing rules</li>"
+
+    html = f"""<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>ThreatLens report — {sha256[:16]}</title>
+<style>
+  body {{ font-family: -apple-system, system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1.5rem; color: #1a1a1a; }}
+  h1 {{ font-size: 1.5rem; margin-bottom: 0.25rem; }}
+  h2 {{ font-size: 1rem; text-transform: uppercase; letter-spacing: 0.08em; color: #666; margin-top: 2rem; border-bottom: 1px solid #e0e0e0; padding-bottom: 0.5rem; }}
+  .sub {{ color: #666; font-size: 0.9rem; margin: 0; }}
+  .verdict {{ display: inline-block; padding: 0.5rem 1.25rem; border-radius: 8px; background: {col}; color: white; font-weight: 700; font-size: 1.1rem; margin: 1rem 0; }}
+  .score {{ font-size: 3rem; font-weight: 700; color: {col}; line-height: 1; }}
+  .score-den {{ font-size: 1rem; color: #666; }}
+  .kv {{ display: grid; grid-template-columns: 120px 1fr; gap: 0.4rem 1rem; font-size: 0.9rem; }}
+  .kv dt {{ color: #666; }}
+  .kv dd {{ font-family: monospace; margin: 0; word-break: break-all; font-size: 0.82rem; }}
+  table {{ width: 100%; border-collapse: collapse; font-size: 0.9rem; }}
+  td, th {{ padding: 0.5rem 0.75rem; text-align: left; border-bottom: 1px solid #e0e0e0; }}
+  th {{ font-size: 0.75rem; text-transform: uppercase; color: #666; }}
+  .sev {{ padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; text-transform: uppercase; }}
+  .sev.low {{ background: #e8f8f0; color: #059669; }}
+  .sev.medium {{ background: #fef3c7; color: #b45309; }}
+  .sev.high {{ background: #fed7aa; color: #c2410c; }}
+  .sev.critical {{ background: #fecaca; color: #dc2626; }}
+  @media print {{ body {{ margin: 0.5rem; }} }}
+</style></head>
+<body>
+  <h1>ThreatLens — Analysis Report</h1>
+  <p class="sub">File: {r.get('filename','?')} · {r.get('hashes',{}).get('size',0)} bytes</p>
+
+  <div class="score">{risk.get('score',0)}<span class="score-den">/100</span></div>
+  <div class="verdict">{risk.get('verdict','?')}</div>
+
+  <h2>Hashes</h2>
+  <dl class="kv">
+    <dt>SHA256</dt><dd>{hashes.get('sha256','')}</dd>
+    <dt>SHA1</dt><dd>{hashes.get('sha1','')}</dd>
+    <dt>MD5</dt><dd>{hashes.get('md5','')}</dd>
+    <dt>TLSH</dt><dd>{r.get('tlsh') or 'n/a'}</dd>
+  </dl>
+
+  <h2>Reasons</h2>
+  <ul>{reasons_html}</ul>
+
+  <h2>YARA hits ({len(yara)})</h2>
+  <table><thead><tr><th>rule</th><th>severity</th><th>description</th></tr></thead>
+  <tbody>{yara_html}</tbody></table>
+
+  <h2>Metadata</h2>
+  <dl class="kv">
+    <dt>entropy</dt><dd>{r.get('entropy', 0)}</dd>
+    <dt>file type</dt><dd>{'PE' if r.get('pe') else 'archive' if r.get('archive') else 'other'}</dd>
+  </dl>
+
+  <p style="margin-top:3rem;font-size:11px;color:#999;text-align:center">
+    Generated by ThreatLens — local-first file triage · threatlens · {sha256[:16]}
+  </p>
+</body></html>"""
+    return html
 
 
 if (DIST / "assets").exists():
