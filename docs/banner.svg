@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0a0e14"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4f8fff"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#4f8fff" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#4f8fff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="orb" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#4f8fff" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#4f8fff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#ffffff" stroke-opacity="0.04" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="300" fill="url(#bg)"/>
+  <rect width="1200" height="300" fill="url(#grid)"/>
+  <circle cx="1050" cy="60" r="220" fill="url(#orb)"/>
+  <circle cx="150" cy="280" r="180" fill="url(#orb)" opacity="0.5"/>
+
+  <!-- shield / lens mark -->
+  <g transform="translate(70 80)">
+    <circle cx="60" cy="60" r="58" fill="none" stroke="url(#accent)" stroke-width="2.5"/>
+    <circle cx="60" cy="60" r="44" fill="none" stroke="#4f8fff" stroke-opacity="0.25" stroke-width="1"/>
+    <path d="M 60 28 L 86 38 L 86 62 C 86 76 74 88 60 94 C 46 88 34 76 34 62 L 34 38 Z"
+          fill="none" stroke="url(#accent)" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M 48 62 L 57 71 L 74 52" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- wordmark -->
+  <text x="230" y="135" fill="#ffffff" font-size="72" font-weight="700" letter-spacing="-2">ThreatLens</text>
+  <text x="232" y="180" fill="#8b9099" font-size="22" font-weight="400" letter-spacing="0.5">Local-first file triage for SOC analysts</text>
+
+  <!-- tagline chips -->
+  <g transform="translate(232 218)" font-size="14" font-weight="500">
+    <rect x="0" y="0" width="108" height="28" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
+    <text x="54" y="19" text-anchor="middle" fill="#e8eaed">YARA rules</text>
+    <rect x="120" y="0" width="126" height="28" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
+    <text x="183" y="19" text-anchor="middle" fill="#e8eaed">PE section map</text>
+    <rect x="258" y="0" width="112" height="28" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
+    <text x="314" y="19" text-anchor="middle" fill="#e8eaed">Entropy</text>
+    <rect x="382" y="0" width="160" height="28" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
+    <text x="462" y="19" text-anchor="middle" fill="#e8eaed">No cloud · No accounts</text>
+  </g>
+</svg>
