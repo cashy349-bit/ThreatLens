@@ -72,7 +72,15 @@ export default function App() {
       </main>
 
       <footer className="border-t border-white/[0.06] py-5 text-center text-xs text-faint">
-        ThreatLens · local-first · MIT
+        ThreatLens · local-first · MIT ·{' '}
+        <a
+          href="https://github.com/cashy349-bit/ThreatLens"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline-offset-2 transition-colors hover:text-fg hover:underline"
+        >
+          source on GitHub
+        </a>
       </footer>
     </div>
   );
