@@ -1,0 +1,5 @@
+mimikatz
+sekurlsa::logonpasswords
+lsadump::sam
+privilege::debug
+token::elevate

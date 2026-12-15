@@ -1,0 +1,6 @@
+VBoxService
+vmtoolsd
+IsDebuggerPresent
+CheckRemoteDebuggerPresent
+CreateRemoteThread
+WriteProcessMemory
